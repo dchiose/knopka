@@ -1,1 +1,1330 @@
-<font size="7" color="green">HELLO WORLD</font>
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Knopka — Карта мыслей</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            background: #1a1a2e;
+            color: #e0e0e0;
+            user-select: none;
+        }
+
+        #app {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+
+        /* Top toolbar */
+        #toolbar {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 48px;
+            background: #16213e;
+            border-bottom: 1px solid #0f3460;
+            display: flex;
+            align-items: center;
+            padding: 0 12px;
+            gap: 8px;
+            z-index: 100;
+        }
+
+        #toolbar button {
+            background: #0f3460;
+            color: #e0e0e0;
+            border: 1px solid #533483;
+            border-radius: 6px;
+            padding: 6px 14px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: background 0.2s;
+        }
+
+        #toolbar button:hover {
+            background: #533483;
+        }
+
+        .toolbar-separator {
+            width: 1px;
+            height: 28px;
+            background: #0f3460;
+            margin: 0 4px;
+        }
+
+        .toolbar-label {
+            font-size: 16px;
+            font-weight: bold;
+            color: #e94560;
+            margin-right: 16px;
+        }
+
+        /* Canvas */
+        #canvas-container {
+            position: absolute;
+            top: 48px;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            overflow: hidden;
+            cursor: grab;
+        }
+
+        #canvas-container.dragging {
+            cursor: grabbing;
+        }
+
+        #canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Nodes */
+        .mind-node {
+            position: absolute;
+            background: #16213e;
+            border: 2px solid #0f3460;
+            border-radius: 10px;
+            padding: 10px 18px;
+            min-width: 80px;
+            text-align: center;
+            cursor: move;
+            transition: box-shadow 0.2s;
+            font-size: 14px;
+            white-space: nowrap;
+        }
+
+        .mind-node:hover {
+            box-shadow: 0 0 12px rgba(233, 69, 96, 0.4);
+        }
+
+        .mind-node.root-node {
+            background: #0f3460;
+            border-color: #e94560;
+            font-size: 16px;
+            font-weight: bold;
+        }
+
+        .mind-node.selected {
+            border-color: #e94560;
+            box-shadow: 0 0 16px rgba(233, 69, 96, 0.6);
+        }
+
+        .mind-node .node-text {
+            outline: none;
+            min-width: 30px;
+            display: inline-block;
+        }
+
+        .mind-node .delete-btn {
+            position: absolute;
+            top: -8px;
+            right: -8px;
+            width: 20px;
+            height: 20px;
+            background: #e94560;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            font-size: 12px;
+            cursor: pointer;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+        }
+
+        .mind-node:hover .delete-btn {
+            display: flex;
+        }
+
+        .mind-node .connect-handle {
+            position: absolute;
+            bottom: -8px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 16px;
+            height: 16px;
+            background: #533483;
+            border: 2px solid #e94560;
+            border-radius: 50%;
+            cursor: crosshair;
+            display: none;
+        }
+
+        .mind-node:hover .connect-handle {
+            display: block;
+        }
+
+        /* SVG connections */
+        #connections-svg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        #connections-svg path {
+            pointer-events: stroke;
+            cursor: pointer;
+        }
+
+        #connections-svg path:hover {
+            stroke: #e94560 !important;
+            stroke-width: 3 !important;
+        }
+
+        /* Bottom panel */
+        #bottom-panel {
+            position: absolute;
+            bottom: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: #16213e;
+            border: 1px solid #0f3460;
+            border-radius: 10px;
+            padding: 6px 12px;
+            z-index: 100;
+        }
+
+        #bottom-panel button {
+            background: #0f3460;
+            color: #e0e0e0;
+            border: 1px solid #533483;
+            border-radius: 6px;
+            width: 36px;
+            height: 36px;
+            cursor: pointer;
+            font-size: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.2s;
+        }
+
+        #bottom-panel button:hover {
+            background: #533483;
+        }
+
+        #zoom-level {
+            font-size: 13px;
+            color: #e0e0e0;
+            min-width: 40px;
+            text-align: center;
+        }
+
+        /* Modal */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.6);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal {
+            background: #16213e;
+            border: 1px solid #0f3460;
+            border-radius: 12px;
+            padding: 24px;
+            min-width: 400px;
+            max-width: 600px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .modal h3 {
+            color: #e94560;
+            margin-bottom: 16px;
+        }
+
+        .modal textarea {
+            width: 100%;
+            min-height: 200px;
+            background: #1a1a2e;
+            color: #e0e0e0;
+            border: 1px solid #0f3460;
+            border-radius: 8px;
+            padding: 12px;
+            font-family: monospace;
+            font-size: 13px;
+            resize: vertical;
+        }
+
+        .modal .modal-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            margin-top: 16px;
+        }
+
+        .modal button {
+            background: #0f3460;
+            color: #e0e0e0;
+            border: 1px solid #533483;
+            border-radius: 6px;
+            padding: 8px 18px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: background 0.2s;
+        }
+
+        .modal button:hover {
+            background: #533483;
+        }
+
+        .modal button.primary {
+            background: #e94560;
+            border-color: #e94560;
+        }
+
+        .modal button.primary:hover {
+            background: #c73a52;
+        }
+
+        /* Context menu */
+        #context-menu {
+            display: none;
+            position: fixed;
+            background: #16213e;
+            border: 1px solid #0f3460;
+            border-radius: 8px;
+            padding: 4px 0;
+            z-index: 200;
+            min-width: 180px;
+        }
+
+        #context-menu.active {
+            display: block;
+        }
+
+        #context-menu .menu-item {
+            padding: 8px 16px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: background 0.15s;
+        }
+
+        #context-menu .menu-item:hover {
+            background: #0f3460;
+        }
+
+        /* Import format selector */
+        .format-tabs {
+            display: flex;
+            gap: 4px;
+            margin-bottom: 12px;
+        }
+
+        .format-tabs button {
+            flex: 1;
+        }
+
+        .format-tabs button.active {
+            background: #e94560;
+            border-color: #e94560;
+        }
+
+        /* File input hidden */
+        .hidden-input {
+            display: none;
+        }
+
+        /* Connection line being drawn */
+        #temp-connection {
+            pointer-events: none;
+        }
+
+        /* Notification toast */
+        .toast {
+            position: fixed;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #0f3460;
+            color: #e0e0e0;
+            padding: 10px 24px;
+            border-radius: 8px;
+            border: 1px solid #533483;
+            font-size: 13px;
+            z-index: 500;
+            transition: opacity 0.3s;
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <!-- Toolbar -->
+        <div id="toolbar">
+            <span class="toolbar-label">Knopka</span>
+            <button id="btn-add-node" title="Добавить узел">+ Узел</button>
+            <button id="btn-add-child" title="Добавить дочерний узел">+ Дочерний</button>
+            <div class="toolbar-separator"></div>
+            <button id="btn-export" title="Экспорт карты">Экспорт</button>
+            <button id="btn-import" title="Импорт карты">Импорт</button>
+            <div class="toolbar-separator"></div>
+            <button id="btn-clear" title="Очистить карту">Очистить</button>
+        </div>
+
+        <!-- Canvas -->
+        <div id="canvas-container">
+            <svg id="connections-svg">
+                <line id="temp-connection" stroke="#e94560" stroke-width="2" stroke-dasharray="6,4" x1="0" y1="0" x2="0" y2="0" style="display:none"/>
+            </svg>
+            <div id="nodes-container"></div>
+        </div>
+
+        <!-- Bottom panel with zoom buttons -->
+        <div id="bottom-panel">
+            <button id="btn-zoom-out" title="Уменьшить">−</button>
+            <span id="zoom-level">100%</span>
+            <button id="btn-zoom-in" title="Увеличить">+</button>
+        </div>
+
+        <!-- Context menu -->
+        <div id="context-menu">
+            <div class="menu-item" data-action="edit">Редактировать</div>
+            <div class="menu-item" data-action="add-child">Добавить дочерний</div>
+            <div class="menu-item" data-action="connect">Создать связь</div>
+            <div class="menu-item" data-action="delete">Удалить</div>
+        </div>
+
+        <!-- Export Modal -->
+        <div class="modal-overlay" id="export-modal">
+            <div class="modal">
+                <h3>Экспорт карты</h3>
+                <div class="format-tabs">
+                    <button class="active" data-format="json">JSON</button>
+                    <button data-format="text">Текст</button>
+                    <button data-format="docx">Word (.docx)</button>
+                </div>
+                <textarea id="export-content" readonly></textarea>
+                <div class="modal-actions">
+                    <button id="btn-copy-export">Копировать</button>
+                    <button id="btn-download-export" class="primary">Скачать</button>
+                    <button id="btn-close-export">Закрыть</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Import Modal -->
+        <div class="modal-overlay" id="import-modal">
+            <div class="modal">
+                <h3>Импорт карты</h3>
+                <div class="format-tabs">
+                    <button class="active" data-format="json">JSON</button>
+                    <button data-format="text">Текст</button>
+                    <button data-format="docx">Word (.docx)</button>
+                </div>
+                <textarea id="import-content" placeholder="Вставьте данные карты сюда..."></textarea>
+                <input type="file" id="import-file-input" class="hidden-input" />
+                <div class="modal-actions">
+                    <button id="btn-load-file">Загрузить файл</button>
+                    <button id="btn-do-import" class="primary">Импортировать</button>
+                    <button id="btn-close-import">Закрыть</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- docx library for Word export/import -->
+    <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.min.js"></script>
+    <!-- FileSaver for download -->
+    <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
+    <!-- Mammoth for Word import -->
+    <script src="https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js"></script>
+
+    <script>
+    (function() {
+        'use strict';
+
+        // ===================== STATE =====================
+        let nodes = [];
+        let connections = [];
+        let nextId = 1;
+
+        let zoom = 1;
+        const ZOOM_STEP = 0.1;
+        const ZOOM_MIN = 0.2;
+        const ZOOM_MAX = 3;
+
+        let panX = 0, panY = 0;
+        let isPanning = false;
+        let panStartX = 0, panStartY = 0;
+        let panStartPanX = 0, panStartPanY = 0;
+
+        let draggingNode = null;
+        let dragOffsetX = 0, dragOffsetY = 0;
+
+        let connectingFrom = null;
+        let selectedNode = null;
+
+        let currentExportFormat = 'json';
+        let currentImportFormat = 'json';
+
+        // ===================== DOM REFS =====================
+        const canvasContainer = document.getElementById('canvas-container');
+        const nodesContainer = document.getElementById('nodes-container');
+        const connectionsSvg = document.getElementById('connections-svg');
+        const tempConnection = document.getElementById('temp-connection');
+        const zoomLevelEl = document.getElementById('zoom-level');
+        const contextMenu = document.getElementById('context-menu');
+
+        // ===================== INIT =====================
+        function init() {
+            createDefaultMap();
+            render();
+            bindEvents();
+        }
+
+        function createDefaultMap() {
+            const centerX = window.innerWidth / 2 - 60;
+            const centerY = window.innerHeight / 2 - 20;
+            nodes.push({
+                id: nextId++,
+                text: 'Главная тема',
+                x: centerX,
+                y: centerY,
+                isRoot: true
+            });
+        }
+
+        // ===================== RENDER =====================
+        function render() {
+            renderNodes();
+            renderConnections();
+            updateZoomDisplay();
+        }
+
+        function renderNodes() {
+            nodesContainer.innerHTML = '';
+            nodesContainer.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
+            nodesContainer.style.transformOrigin = '0 0';
+
+            nodes.forEach(node => {
+                const el = document.createElement('div');
+                el.className = 'mind-node' + (node.isRoot ? ' root-node' : '') + (selectedNode === node.id ? ' selected' : '');
+                el.dataset.id = node.id;
+                el.style.left = node.x + 'px';
+                el.style.top = node.y + 'px';
+
+                const textSpan = document.createElement('span');
+                textSpan.className = 'node-text';
+                textSpan.textContent = node.text;
+                el.appendChild(textSpan);
+
+                const deleteBtn = document.createElement('button');
+                deleteBtn.className = 'delete-btn';
+                deleteBtn.innerHTML = '×';
+                deleteBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    deleteNode(node.id);
+                });
+                el.appendChild(deleteBtn);
+
+                const connectHandle = document.createElement('div');
+                connectHandle.className = 'connect-handle';
+                connectHandle.addEventListener('mousedown', (e) => {
+                    e.stopPropagation();
+                    startConnection(node.id, e);
+                });
+                el.appendChild(connectHandle);
+
+                el.addEventListener('mousedown', (e) => {
+                    if (e.target.classList.contains('connect-handle')) return;
+                    e.stopPropagation();
+                    startDragNode(node.id, e);
+                });
+
+                el.addEventListener('dblclick', (e) => {
+                    e.stopPropagation();
+                    editNodeText(node.id, el);
+                });
+
+                el.addEventListener('contextmenu', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    showContextMenu(node.id, e.clientX, e.clientY);
+                });
+
+                nodesContainer.appendChild(el);
+            });
+        }
+
+        function renderConnections() {
+            // Remove old paths (keep temp-connection)
+            const oldPaths = connectionsSvg.querySelectorAll('path');
+            oldPaths.forEach(p => p.remove());
+
+            connectionsSvg.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
+            connectionsSvg.style.transformOrigin = '0 0';
+
+            connections.forEach(conn => {
+                const fromNode = nodes.find(n => n.id === conn.from);
+                const toNode = nodes.find(n => n.id === conn.to);
+                if (!fromNode || !toNode) return;
+
+                const fromEl = nodesContainer.querySelector(`[data-id="${conn.from}"]`);
+                const toEl = nodesContainer.querySelector(`[data-id="${conn.to}"]`);
+                if (!fromEl || !toEl) return;
+
+                const fromRect = { w: fromEl.offsetWidth, h: fromEl.offsetHeight };
+                const toRect = { w: toEl.offsetWidth, h: toEl.offsetHeight };
+
+                const x1 = fromNode.x + fromRect.w / 2;
+                const y1 = fromNode.y + fromRect.h / 2;
+                const x2 = toNode.x + toRect.w / 2;
+                const y2 = toNode.y + toRect.h / 2;
+
+                const dx = (x2 - x1) * 0.4;
+
+                const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                path.setAttribute('d', `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`);
+                path.setAttribute('stroke', '#533483');
+                path.setAttribute('stroke-width', '2');
+                path.setAttribute('fill', 'none');
+                path.dataset.from = conn.from;
+                path.dataset.to = conn.to;
+
+                path.addEventListener('dblclick', (e) => {
+                    e.stopPropagation();
+                    deleteConnection(conn.from, conn.to);
+                });
+
+                connectionsSvg.appendChild(path);
+            });
+        }
+
+        function updateZoomDisplay() {
+            zoomLevelEl.textContent = Math.round(zoom * 100) + '%';
+        }
+
+        // ===================== NODE OPERATIONS =====================
+        function addNode(x, y, text, isRoot) {
+            const node = {
+                id: nextId++,
+                text: text || 'Новый узел',
+                x: x,
+                y: y,
+                isRoot: !!isRoot
+            };
+            nodes.push(node);
+            render();
+            return node;
+        }
+
+        function addChildNode(parentId) {
+            const parent = nodes.find(n => n.id === parentId);
+            if (!parent) return;
+
+            const offset = 200;
+            const childCount = connections.filter(c => c.from === parentId).length;
+            const angle = childCount * 0.5 - 0.5;
+
+            const child = addNode(
+                parent.x + offset,
+                parent.y + (childCount * 60) - 30,
+                'Подзадача'
+            );
+
+            connections.push({ from: parentId, to: child.id });
+            render();
+        }
+
+        function deleteNode(id) {
+            nodes = nodes.filter(n => n.id !== id);
+            connections = connections.filter(c => c.from !== id && c.to !== id);
+            if (selectedNode === id) selectedNode = null;
+            render();
+        }
+
+        function deleteConnection(from, to) {
+            connections = connections.filter(c => !(c.from === from && c.to === to));
+            render();
+        }
+
+        function editNodeText(id, el) {
+            const node = nodes.find(n => n.id === id);
+            if (!node) return;
+
+            const textSpan = el.querySelector('.node-text');
+            textSpan.contentEditable = true;
+            textSpan.focus();
+
+            const range = document.createRange();
+            range.selectNodeContents(textSpan);
+            window.getSelection().removeAllRanges();
+            window.getSelection().addRange(range);
+
+            const finishEdit = () => {
+                textSpan.contentEditable = false;
+                node.text = textSpan.textContent.trim() || 'Узел';
+                render();
+            };
+
+            textSpan.addEventListener('blur', finishEdit, { once: true });
+            textSpan.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    textSpan.blur();
+                }
+            });
+        }
+
+        // ===================== DRAG NODE =====================
+        function startDragNode(id, e) {
+            const node = nodes.find(n => n.id === id);
+            if (!node) return;
+
+            selectedNode = id;
+            draggingNode = id;
+
+            const worldX = (e.clientX - panX) / zoom;
+            const worldY = ((e.clientY - 48) - panY) / zoom;
+
+            dragOffsetX = worldX - node.x;
+            dragOffsetY = worldY - node.y;
+
+            render();
+        }
+
+        // ===================== CONNECTIONS =====================
+        function startConnection(fromId, e) {
+            connectingFrom = fromId;
+            tempConnection.style.display = 'block';
+
+            const fromNode = nodes.find(n => n.id === fromId);
+            const fromEl = nodesContainer.querySelector(`[data-id="${fromId}"]`);
+            if (!fromNode || !fromEl) return;
+
+            const x1 = fromNode.x + fromEl.offsetWidth / 2;
+            const y1 = fromNode.y + fromEl.offsetHeight / 2;
+
+            tempConnection.setAttribute('x1', x1);
+            tempConnection.setAttribute('y1', y1);
+            tempConnection.setAttribute('x2', x1);
+            tempConnection.setAttribute('y2', y1);
+        }
+
+        function finishConnection(toId) {
+            if (connectingFrom === null || connectingFrom === toId) {
+                connectingFrom = null;
+                tempConnection.style.display = 'none';
+                return;
+            }
+
+            // Check if connection already exists
+            const exists = connections.some(c =>
+                (c.from === connectingFrom && c.to === toId) ||
+                (c.from === toId && c.to === connectingFrom)
+            );
+
+            if (!exists) {
+                // Only create connection, do NOT move nodes
+                connections.push({ from: connectingFrom, to: toId });
+                render();
+            }
+
+            connectingFrom = null;
+            tempConnection.style.display = 'none';
+        }
+
+        // ===================== PAN =====================
+        function startPan(e) {
+            isPanning = true;
+            panStartX = e.clientX;
+            panStartY = e.clientY;
+            panStartPanX = panX;
+            panStartPanY = panY;
+            canvasContainer.classList.add('dragging');
+        }
+
+        // ===================== ZOOM =====================
+        function setZoom(newZoom, centerX, centerY) {
+            const oldZoom = zoom;
+            zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, newZoom));
+
+            if (centerX !== undefined && centerY !== undefined) {
+                // Zoom toward point
+                const canvasRect = canvasContainer.getBoundingClientRect();
+                const mouseX = centerX - canvasRect.left;
+                const mouseY = centerY - canvasRect.top;
+
+                panX = mouseX - (mouseX - panX) * (zoom / oldZoom);
+                panY = mouseY - (mouseY - panY) * (zoom / oldZoom);
+            }
+
+            render();
+        }
+
+        function zoomIn() {
+            const cx = canvasContainer.clientWidth / 2;
+            const cy = canvasContainer.clientHeight / 2;
+            setZoom(zoom + ZOOM_STEP, cx + canvasContainer.getBoundingClientRect().left, cy + canvasContainer.getBoundingClientRect().top);
+        }
+
+        function zoomOut() {
+            const cx = canvasContainer.clientWidth / 2;
+            const cy = canvasContainer.clientHeight / 2;
+            setZoom(zoom - ZOOM_STEP, cx + canvasContainer.getBoundingClientRect().left, cy + canvasContainer.getBoundingClientRect().top);
+        }
+
+        // ===================== CONTEXT MENU =====================
+        function showContextMenu(nodeId, x, y) {
+            selectedNode = nodeId;
+            contextMenu.style.left = x + 'px';
+            contextMenu.style.top = y + 'px';
+            contextMenu.classList.add('active');
+            contextMenu.dataset.nodeId = nodeId;
+            render();
+        }
+
+        function hideContextMenu() {
+            contextMenu.classList.remove('active');
+        }
+
+        // ===================== EXPORT =====================
+        function exportToJSON() {
+            return JSON.stringify({ nodes, connections }, null, 2);
+        }
+
+        function buildTree() {
+            // Build tree structure from nodes and connections
+            const childMap = {};
+            const hasParent = new Set();
+
+            connections.forEach(c => {
+                if (!childMap[c.from]) childMap[c.from] = [];
+                childMap[c.from].push(c.to);
+                hasParent.add(c.to);
+            });
+
+            // Find root nodes (nodes with no parent)
+            const roots = nodes.filter(n => !hasParent.has(n.id));
+            if (roots.length === 0 && nodes.length > 0) {
+                roots.push(nodes[0]);
+            }
+
+            function buildSubtree(nodeId, depth) {
+                const node = nodes.find(n => n.id === nodeId);
+                if (!node) return null;
+                return {
+                    id: node.id,
+                    text: node.text,
+                    depth,
+                    children: (childMap[nodeId] || []).map(childId => buildSubtree(childId, depth + 1)).filter(Boolean)
+                };
+            }
+
+            return roots.map(r => buildSubtree(r.id, 0)).filter(Boolean);
+        }
+
+        function exportToText() {
+            const trees = buildTree();
+            const lines = [];
+
+            function walk(treeNode, depth) {
+                const indent = '    '.repeat(depth);
+                lines.push(indent + treeNode.text);
+                (treeNode.children || []).forEach(child => walk(child, depth + 1));
+            }
+
+            trees.forEach(t => walk(t, 0));
+            return lines.join('\n');
+        }
+
+        async function exportToDocx() {
+            const trees = buildTree();
+
+            const children = [];
+
+            function walk(treeNode, depth) {
+                const indent = depth * 720; // 720 twips = 0.5 inch
+                children.push(
+                    new docx.Paragraph({
+                        children: [
+                            new docx.TextRun({
+                                text: treeNode.text,
+                                bold: depth === 0,
+                                size: depth === 0 ? 28 : 24
+                            })
+                        ],
+                        indent: { left: indent },
+                        spacing: { after: 120 }
+                    })
+                );
+                (treeNode.children || []).forEach(child => walk(child, depth + 1));
+            }
+
+            trees.forEach(t => walk(t, 0));
+
+            const doc = new docx.Document({
+                sections: [{
+                    properties: {},
+                    children: children
+                }]
+            });
+
+            const blob = await docx.Packer.toBlob(doc);
+            return blob;
+        }
+
+        // ===================== IMPORT =====================
+        function importFromJSON(jsonStr) {
+            try {
+                const data = JSON.parse(jsonStr);
+                if (data.nodes && Array.isArray(data.nodes)) {
+                    nodes = data.nodes;
+                    connections = data.connections || [];
+                    nextId = Math.max(...nodes.map(n => n.id), 0) + 1;
+                    selectedNode = null;
+                    render();
+                    showToast('Карта импортирована из JSON');
+                } else {
+                    showToast('Неверный формат JSON');
+                }
+            } catch (e) {
+                showToast('Ошибка парсинга JSON: ' + e.message);
+            }
+        }
+
+        function importFromText(text) {
+            const lines = text.split('\n').filter(l => l.trim());
+            if (lines.length === 0) {
+                showToast('Пустой текст');
+                return;
+            }
+
+            nodes = [];
+            connections = [];
+            nextId = 1;
+
+            const stack = []; // {id, depth}
+            const centerX = window.innerWidth / 2 - 60;
+            const startY = 100;
+            let yOffset = 0;
+
+            lines.forEach((line, index) => {
+                const trimmed = line.replace(/\t/g, '    ');
+                const indent = trimmed.search(/\S/);
+                const depth = Math.floor(indent / 4); // 4 spaces = 1 level
+                const text = trimmed.trim();
+
+                const nodeX = centerX + depth * 200;
+                const nodeY = startY + yOffset;
+                yOffset += 60;
+
+                const node = {
+                    id: nextId++,
+                    text: text,
+                    x: nodeX,
+                    y: nodeY,
+                    isRoot: depth === 0
+                };
+                nodes.push(node);
+
+                // Find parent
+                while (stack.length > 0 && stack[stack.length - 1].depth >= depth) {
+                    stack.pop();
+                }
+
+                if (stack.length > 0) {
+                    connections.push({ from: stack[stack.length - 1].id, to: node.id });
+                }
+
+                stack.push({ id: node.id, depth });
+            });
+
+            selectedNode = null;
+            render();
+            showToast('Карта импортирована из текста');
+        }
+
+        async function importFromDocx(arrayBuffer) {
+            try {
+                const result = await mammoth.extractRawText({ arrayBuffer });
+                const text = result.value;
+                importFromText(text);
+                showToast('Карта импортирована из Word');
+            } catch (e) {
+                showToast('Ошибка чтения Word файла: ' + e.message);
+            }
+        }
+
+        // ===================== TOAST =====================
+        function showToast(message) {
+            const existing = document.querySelector('.toast');
+            if (existing) existing.remove();
+
+            const toast = document.createElement('div');
+            toast.className = 'toast';
+            toast.textContent = message;
+            document.body.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 2500);
+        }
+
+        // ===================== EVENT BINDINGS =====================
+        function bindEvents() {
+            // Zoom buttons
+            document.getElementById('btn-zoom-in').addEventListener('click', zoomIn);
+            document.getElementById('btn-zoom-out').addEventListener('click', zoomOut);
+
+            // Mouse wheel zoom
+            canvasContainer.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const delta = e.deltaY > 0 ? -ZOOM_STEP : ZOOM_STEP;
+                setZoom(zoom + delta, e.clientX, e.clientY);
+            }, { passive: false });
+
+            // Pan
+            canvasContainer.addEventListener('mousedown', (e) => {
+                if (e.button === 0 && !connectingFrom) {
+                    hideContextMenu();
+                    selectedNode = null;
+                    startPan(e);
+                    render();
+                }
+            });
+
+            // Mouse move
+            document.addEventListener('mousemove', (e) => {
+                if (isPanning) {
+                    panX = panStartPanX + (e.clientX - panStartX);
+                    panY = panStartPanY + (e.clientY - panStartY);
+                    render();
+                    return;
+                }
+
+                if (draggingNode !== null) {
+                    const node = nodes.find(n => n.id === draggingNode);
+                    if (node) {
+                        const worldX = (e.clientX - panX) / zoom;
+                        const worldY = ((e.clientY - 48) - panY) / zoom;
+                        node.x = worldX - dragOffsetX;
+                        node.y = worldY - dragOffsetY;
+                        render();
+                    }
+                    return;
+                }
+
+                if (connectingFrom !== null) {
+                    const worldX = (e.clientX - panX) / zoom;
+                    const worldY = ((e.clientY - 48) - panY) / zoom;
+                    tempConnection.setAttribute('x2', worldX);
+                    tempConnection.setAttribute('y2', worldY);
+                }
+            });
+
+            // Mouse up
+            document.addEventListener('mouseup', (e) => {
+                if (isPanning) {
+                    isPanning = false;
+                    canvasContainer.classList.remove('dragging');
+                    return;
+                }
+
+                if (draggingNode !== null) {
+                    draggingNode = null;
+                    return;
+                }
+
+                if (connectingFrom !== null) {
+                    // Check if released on a node
+                    const el = document.elementFromPoint(e.clientX, e.clientY);
+                    const nodeEl = el ? el.closest('.mind-node') : null;
+                    if (nodeEl) {
+                        finishConnection(parseInt(nodeEl.dataset.id));
+                    } else {
+                        connectingFrom = null;
+                        tempConnection.style.display = 'none';
+                    }
+                }
+            });
+
+            // Toolbar buttons
+            document.getElementById('btn-add-node').addEventListener('click', () => {
+                const cx = (canvasContainer.clientWidth / 2 - panX) / zoom;
+                const cy = (canvasContainer.clientHeight / 2 - panY) / zoom;
+                addNode(cx - 40 + Math.random() * 80, cy - 20 + Math.random() * 40, 'Новый узел');
+            });
+
+            document.getElementById('btn-add-child').addEventListener('click', () => {
+                if (selectedNode) {
+                    addChildNode(selectedNode);
+                } else {
+                    showToast('Сначала выберите узел');
+                }
+            });
+
+            document.getElementById('btn-clear').addEventListener('click', () => {
+                if (confirm('Очистить всю карту?')) {
+                    nodes = [];
+                    connections = [];
+                    nextId = 1;
+                    selectedNode = null;
+                    createDefaultMap();
+                    panX = 0;
+                    panY = 0;
+                    zoom = 1;
+                    render();
+                }
+            });
+
+            // Context menu
+            contextMenu.addEventListener('click', (e) => {
+                const item = e.target.closest('.menu-item');
+                if (!item) return;
+                const action = item.dataset.action;
+                const nodeId = parseInt(contextMenu.dataset.nodeId);
+                hideContextMenu();
+
+                switch (action) {
+                    case 'edit': {
+                        const el = nodesContainer.querySelector(`[data-id="${nodeId}"]`);
+                        if (el) editNodeText(nodeId, el);
+                        break;
+                    }
+                    case 'add-child':
+                        addChildNode(nodeId);
+                        break;
+                    case 'connect':
+                        connectingFrom = nodeId;
+                        showToast('Кликните на целевой узел для создания связи');
+                        canvasContainer.addEventListener('click', function handler(e2) {
+                            const el = e2.target.closest('.mind-node');
+                            if (el) {
+                                finishConnection(parseInt(el.dataset.id));
+                            }
+                            connectingFrom = null;
+                            tempConnection.style.display = 'none';
+                            canvasContainer.removeEventListener('click', handler);
+                        }, { once: true });
+                        break;
+                    case 'delete':
+                        deleteNode(nodeId);
+                        break;
+                }
+            });
+
+            document.addEventListener('click', (e) => {
+                if (!contextMenu.contains(e.target)) {
+                    hideContextMenu();
+                }
+            });
+
+            // Keyboard shortcuts
+            document.addEventListener('keydown', (e) => {
+                if (e.target.isContentEditable) return;
+
+                if (e.key === 'Delete' && selectedNode) {
+                    deleteNode(selectedNode);
+                }
+                if (e.key === 'Tab' && selectedNode) {
+                    e.preventDefault();
+                    addChildNode(selectedNode);
+                }
+                if (e.key === '+' || e.key === '=') {
+                    zoomIn();
+                }
+                if (e.key === '-') {
+                    zoomOut();
+                }
+            });
+
+            // Export
+            document.getElementById('btn-export').addEventListener('click', openExportModal);
+            document.getElementById('btn-close-export').addEventListener('click', () => {
+                document.getElementById('export-modal').classList.remove('active');
+            });
+            document.getElementById('btn-copy-export').addEventListener('click', () => {
+                const content = document.getElementById('export-content').value;
+                navigator.clipboard.writeText(content).then(() => showToast('Скопировано!'));
+            });
+            document.getElementById('btn-download-export').addEventListener('click', downloadExport);
+
+            // Export format tabs
+            document.querySelectorAll('#export-modal .format-tabs button').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('#export-modal .format-tabs button').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    currentExportFormat = btn.dataset.format;
+                    updateExportContent();
+                });
+            });
+
+            // Import
+            document.getElementById('btn-import').addEventListener('click', openImportModal);
+            document.getElementById('btn-close-import').addEventListener('click', () => {
+                document.getElementById('import-modal').classList.remove('active');
+            });
+            document.getElementById('btn-do-import').addEventListener('click', doImport);
+            document.getElementById('btn-load-file').addEventListener('click', () => {
+                const input = document.getElementById('import-file-input');
+                if (currentImportFormat === 'docx') {
+                    input.accept = '.docx';
+                } else if (currentImportFormat === 'json') {
+                    input.accept = '.json';
+                } else {
+                    input.accept = '.txt';
+                }
+                input.click();
+            });
+
+            document.getElementById('import-file-input').addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+
+                if (currentImportFormat === 'docx') {
+                    const reader = new FileReader();
+                    reader.onload = (ev) => {
+                        importFromDocx(ev.target.result);
+                        document.getElementById('import-modal').classList.remove('active');
+                    };
+                    reader.readAsArrayBuffer(file);
+                } else {
+                    const reader = new FileReader();
+                    reader.onload = (ev) => {
+                        document.getElementById('import-content').value = ev.target.result;
+                    };
+                    reader.readAsText(file);
+                }
+                e.target.value = '';
+            });
+
+            // Import format tabs
+            document.querySelectorAll('#import-modal .format-tabs button').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('#import-modal .format-tabs button').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    currentImportFormat = btn.dataset.format;
+
+                    const textarea = document.getElementById('import-content');
+                    const loadBtn = document.getElementById('btn-load-file');
+
+                    if (currentImportFormat === 'docx') {
+                        textarea.placeholder = 'Загрузите .docx файл с помощью кнопки "Загрузить файл"';
+                        textarea.disabled = true;
+                    } else if (currentImportFormat === 'text') {
+                        textarea.placeholder = 'Вставьте текст с отступами...\n\nПример:\nГлавная тема\n    Подзадача 1\n    Подзадача 2\n        Подзадача 2.1';
+                        textarea.disabled = false;
+                    } else {
+                        textarea.placeholder = 'Вставьте JSON данные карты сюда...';
+                        textarea.disabled = false;
+                    }
+                });
+            });
+
+            // Click on canvas to close modals
+            document.querySelectorAll('.modal-overlay').forEach(modal => {
+                modal.addEventListener('click', (e) => {
+                    if (e.target === modal) {
+                        modal.classList.remove('active');
+                    }
+                });
+            });
+        }
+
+        function openExportModal() {
+            document.getElementById('export-modal').classList.add('active');
+            currentExportFormat = 'json';
+            document.querySelectorAll('#export-modal .format-tabs button').forEach(b => b.classList.remove('active'));
+            document.querySelector('#export-modal .format-tabs button[data-format="json"]').classList.add('active');
+            updateExportContent();
+        }
+
+        function updateExportContent() {
+            const textarea = document.getElementById('export-content');
+            if (currentExportFormat === 'json') {
+                textarea.value = exportToJSON();
+                textarea.style.display = '';
+            } else if (currentExportFormat === 'text') {
+                textarea.value = exportToText();
+                textarea.style.display = '';
+            } else if (currentExportFormat === 'docx') {
+                textarea.value = 'Word файл будет скачан при нажатии "Скачать"';
+                textarea.style.display = '';
+            }
+        }
+
+        async function downloadExport() {
+            if (currentExportFormat === 'json') {
+                const blob = new Blob([exportToJSON()], { type: 'application/json' });
+                saveAs(blob, 'mindmap.json');
+            } else if (currentExportFormat === 'text') {
+                const blob = new Blob([exportToText()], { type: 'text/plain' });
+                saveAs(blob, 'mindmap.txt');
+            } else if (currentExportFormat === 'docx') {
+                try {
+                    const blob = await exportToDocx();
+                    saveAs(blob, 'mindmap.docx');
+                    showToast('Word файл скачан');
+                } catch (e) {
+                    showToast('Ошибка создания Word файла: ' + e.message);
+                }
+            }
+            document.getElementById('export-modal').classList.remove('active');
+        }
+
+        function openImportModal() {
+            document.getElementById('import-modal').classList.add('active');
+            currentImportFormat = 'json';
+            document.getElementById('import-content').value = '';
+            document.getElementById('import-content').disabled = false;
+            document.getElementById('import-content').placeholder = 'Вставьте JSON данные карты сюда...';
+            document.querySelectorAll('#import-modal .format-tabs button').forEach(b => b.classList.remove('active'));
+            document.querySelector('#import-modal .format-tabs button[data-format="json"]').classList.add('active');
+        }
+
+        function doImport() {
+            const content = document.getElementById('import-content').value;
+
+            if (currentImportFormat === 'json') {
+                importFromJSON(content);
+            } else if (currentImportFormat === 'text') {
+                importFromText(content);
+            } else if (currentImportFormat === 'docx') {
+                showToast('Для импорта Word файла используйте кнопку "Загрузить файл"');
+                return;
+            }
+
+            document.getElementById('import-modal').classList.remove('active');
+        }
+
+        // ===================== START =====================
+        init();
+    })();
+    </script>
+</body>
+</html>
